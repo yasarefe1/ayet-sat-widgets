@@ -74,8 +74,19 @@ jobs:
           archive: false
           path: ${{ matrix.app }}.ipa
           if-no-files-found: error
+      - name: Build simulator app
+        id: simulator
+        timeout-minutes: 6
+        continue-on-error: true
+        shell: bash
+        run: |
+          xcodebuild -project "$APP_NAME/$APP_NAME.xcodeproj" -scheme "$APP_NAME" \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/simulator" CODE_SIGNING_ALLOWED=NO build
       - name: Capture iOS 26 app screenshot
+        if: steps.simulator.outcome == 'success'
         id: screenshot
+        timeout-minutes: 5
         continue-on-error: true
         shell: bash
         run: |
@@ -88,11 +99,10 @@ jobs:
               raise SystemExit("No available iOS 26 iPhone simulator")
           print(next((d for d in candidates if d["name"] == "iPhone 17 Pro"), candidates[0])["udid"])
           ')"
-          xcrun simctl boot "$device"
-          xcodebuild -project "$APP_NAME/$APP_NAME.xcodeproj" -scheme "$APP_NAME" \
-            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/simulator" CODE_SIGNING_ALLOWED=NO build
+          echo "Starting iOS simulator $device"
+          open -a "$DEVELOPER_DIR/Applications/Simulator.app" --args -CurrentDeviceUDID "$device"
           xcrun simctl bootstatus "$device" -b
+          echo "Simulator is ready"
           xcrun simctl status_bar "$device" override --time 9:41 --dataNetwork wifi \
             --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 \
             --batteryState unplugged --batteryLevel 100
