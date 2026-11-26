@@ -86,7 +86,7 @@ jobs:
       - name: Capture iOS 26 app screenshot
         if: steps.simulator.outcome == 'success'
         id: screenshot
-        timeout-minutes: 5
+        timeout-minutes: 10
         continue-on-error: true
         shell: bash
         run: |
@@ -100,14 +100,17 @@ jobs:
           print(next((d for d in candidates if d["name"] == "iPhone 17 Pro"), candidates[0])["udid"])
           ')"
           echo "Starting iOS simulator $device"
-          open -a "$DEVELOPER_DIR/Applications/Simulator.app" --args -CurrentDeviceUDID "$device"
+          xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           echo "Simulator is ready"
           bundle="$RUNNER_TEMP/simulator/Build/Products/Debug-iphonesimulator/$APP_NAME.app"
+          echo "Installing $APP_NAME"
           xcrun simctl install "$device" "$bundle"
           identifier="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$bundle/Info.plist")"
+          echo "Launching $identifier"
           xcrun simctl launch "$device" "$identifier"
           sleep 5
+          echo "Taking screenshot"
           xcrun simctl io "$device" screenshot "$GITHUB_WORKSPACE/$APP_NAME-iOS26.png"
       - uses: actions/upload-artifact@v7
         if: steps.screenshot.outcome == 'success'
