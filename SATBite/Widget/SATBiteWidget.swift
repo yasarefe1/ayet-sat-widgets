@@ -59,7 +59,7 @@ struct QuizWidgetView: View {
             Text(title).font(.system(.caption2, design: entry.font.design))
                 .lineLimit(family == .systemLarge ? 3 : 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .modifier(GlassButton())
+                .modifier(GlassButton(compact: true))
         }.buttonStyle(.plain)
     }
 }

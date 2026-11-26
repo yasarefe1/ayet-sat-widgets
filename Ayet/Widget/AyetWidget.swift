@@ -43,7 +43,7 @@ struct AyetWidgetView: View {
 
     private func move(_ title: String, step: Int) -> some View {
         Button(intent: MoveVerse(step: step, index: entry.index)) {
-            Text(title).font(.caption2).modifier(GlassButton())
+            Text(title).font(.caption2).modifier(GlassButton(compact: true))
         }.buttonStyle(.plain)
     }
 }

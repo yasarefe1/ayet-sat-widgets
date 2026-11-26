@@ -18,41 +18,48 @@ struct QuizScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Text("SATBite").font(.system(.largeTitle, design: font.design, weight: .bold))
+                    Text("SATBite").font(.headline)
                     Spacer()
                     GlassControls {
-                        action("+") { adding = true }.accessibilityLabel("Soru ekle")
-                    }
-                }
-                Text("Seri \(state.streak)  ·  İsabet \(state.hits)/\(state.attempts)")
-                    .font(.system(.subheadline, design: font.design))
-                GlassControls {
-                    HStack {
-                        Menu {
-                            action("Tümü") { filter(nil) }
-                            ForEach(Category.allCases) { category in
-                                action(category.rawValue) { filter(category) }
-                            }
-                        } label: {
-                            Text(state.category?.rawValue ?? "Tüm kategoriler").modifier(GlassButton())
+                        HStack(spacing: 12) {
+                            action("+") { adding = true }.accessibilityLabel("Soru ekle")
+                            options
                         }
-                        Menu {
-                            Picker("Yazı tipi", selection: $font) {
-                                ForEach(ReadingFont.allCases) { Text($0.rawValue).tag($0) }
-                            }
-                        } label: { Text("Yazı tipi").modifier(GlassButton()) }
                     }
                 }
                 if let question = state.question() {
-                    Text(question.category.rawValue).font(.caption)
-                    Text(question.prompt).font(.system(.title2, design: font.design))
-                    GlassControls {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(question.options.indices, id: \.self) { index in
-                                action("\(Quiz.letters[index]) · \(question.optionLabel(index))") {
-                                    update { $0.submit(index, questionID: question.id) }
-                                }.disabled(state.answer != nil)
+                    HStack {
+                        Text(question.category.rawValue)
+                        Spacer()
+                        Text("Seri \(state.streak) · İsabet \(state.hits)/\(state.attempts)")
+                            .monospacedDigit()
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 20)
+                    Text(question.prompt)
+                        .font(.system(.title, design: font.design))
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if state.answer == nil {
+                        GlassControls {
+                            VStack(spacing: 12) {
+                                ForEach(question.options.indices, id: \.self) { index in
+                                    Button {
+                                        update { $0.submit(index, questionID: question.id) }
+                                    } label: {
+                                        HStack(spacing: 14) {
+                                            Text(Quiz.letters[index]).font(.footnote.monospaced())
+                                                .foregroundStyle(.secondary)
+                                            Text(question.optionLabel(index))
+                                        }
+                                        .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                                        .modifier(GlassButton())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
                             }
+                            .font(.system(.body, design: font.design))
                         }
                     }
                     if let answer = state.answer {
@@ -66,7 +73,7 @@ struct QuizScreen: View {
                 } else {
                     Text("Soru bulunamadı")
                 }
-            }.padding(20).frame(maxWidth: 650)
+            }.padding(24).frame(maxWidth: 600)
         }
         .frame(maxWidth: .infinity)
         .background(obsidian.ignoresSafeArea())
@@ -76,6 +83,22 @@ struct QuizScreen: View {
         }
         .alert("Soru kaydedilemedi", isPresented: $saveError) { Button("Tamam", role: .cancel) {} }
         .onChange(of: font) { _, _ in reload() }
+    }
+
+    private var options: some View {
+        Menu {
+            Menu("Kategori") {
+                Button("Tümü") { filter(nil) }
+                ForEach(Category.allCases) { category in
+                    Button(category.rawValue) { filter(category) }
+                }
+            }
+            Picker("Yazı tipi", selection: $font) {
+                ForEach(ReadingFont.allCases) { Text($0.rawValue).tag($0) }
+            }
+        } label: {
+            Text("Ayarlar").modifier(GlassButton())
+        }
     }
 
     private func filter(_ category: Category?) {

@@ -24,7 +24,7 @@ struct GlassControls<Content: View>: View {
 
     var body: some View {
         if #available(iOS 26, *) {
-            GlassEffectContainer(spacing: 6) { content() }
+            GlassEffectContainer(spacing: 4) { content() }
         } else {
             content()
         }
@@ -32,11 +32,13 @@ struct GlassControls<Content: View>: View {
 }
 
 struct GlassButton: ViewModifier {
+    var compact = false
+
     func body(content: Content) -> some View {
         let label = content
-            .fontWeight(.semibold)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
+            .fontWeight(.medium)
+            .padding(.horizontal, compact ? 8 : 14)
+            .padding(.vertical, compact ? 5 : 9)
         if #available(iOS 26, *) {
             label.glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 12))
         } else {
