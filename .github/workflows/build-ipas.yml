@@ -69,8 +69,8 @@ jobs:
           ditto "$bundle" "$RUNNER_TEMP/ipa/Payload/$APP_NAME.app"
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/$APP_NAME.ipa" Payload)
           unzip -tq "$GITHUB_WORKSPACE/$APP_NAME.ipa"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.app }}
+          archive: false
           path: ${{ matrix.app }}.ipa
           if-no-files-found: error
