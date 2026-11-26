@@ -1,0 +1,76 @@
+name: Build iOS IPAs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [Ayet, SATBite]
+    env:
+      APP_NAME: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        shell: bash
+        run: |
+          export DEVELOPER_DIR="$(python3 - <<'PY'
+          from pathlib import Path
+          import plistlib
+          candidates = []
+          for app in Path('/Applications').glob('Xcode*.app'):
+              with (app / 'Contents/Info.plist').open('rb') as metadata:
+                  version = plistlib.load(metadata)['CFBundleShortVersionString']
+              if version.split('.')[0] == '26':
+                  candidates.append((tuple(map(int, version.split('.'))), str(app / 'Contents/Developer')))
+          if not candidates:
+              raise SystemExit('No Xcode 26 installation found')
+          print(max(candidates)[1])
+          PY
+          )"
+          test -n "$DEVELOPER_DIR"
+          xcodebuild -version
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build app and widget
+        shell: bash
+        run: |
+          xcodegen generate --spec "$APP_NAME/project.yml" --project "$APP_NAME"
+          xcodebuild -project "$APP_NAME/$APP_NAME.xcodeproj" -scheme "$APP_NAME" \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          bundle="$RUNNER_TEMP/build/Build/Products/Release-iphoneos/$APP_NAME.app"
+          widget="$bundle/PlugIns/${APP_NAME}Widget.appex"
+          test -f "$bundle/$APP_NAME"
+          test -f "$widget/${APP_NAME}Widget"
+          if [[ "$APP_NAME" == Ayet ]]; then
+            for target in "$bundle" "$widget"; do
+              test "$(wc -l < "$target/quran_tr.tsv")" -eq 6236
+            done
+          else
+            for target in "$bundle" "$widget"; do
+              python3 -c 'import json,sys; assert len(json.load(open(sys.argv[1]))) == 60' "$target/questions.json"
+            done
+          fi
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$bundle" "$RUNNER_TEMP/ipa/Payload/$APP_NAME.app"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/$APP_NAME.ipa" Payload)
+          unzip -tq "$GITHUB_WORKSPACE/$APP_NAME.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}
+          path: ${{ matrix.app }}.ipa
+          if-no-files-found: error
